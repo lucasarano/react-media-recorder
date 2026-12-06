@@ -103,6 +103,10 @@ export function useReactMediaRecorder({
   const mediaRecorder = useRef<IMediaRecorder | null >(null);
   const mediaChunks = useRef<Blob[]>([]);
   const mediaStream = useRef<MediaStream | null>(null);
+  const previewStreams = useRef<{
+    video: MediaStream;
+    audio: MediaStream;
+  } | null>(null);
   const [status, setStatus] = useState<StatusMessages>("idle");
   const [isAudioMuted, setIsAudioMuted] = useState<boolean>(false);
   const [mediaBlobUrl, setMediaBlobUrl] = useState<string | undefined>(
@@ -325,6 +329,31 @@ export function useReactMediaRecorder({
     }
   };
 
+  const sameTracks = (stream: MediaStream, tracks: MediaStreamTrack[]) => {
+    const current = stream.getTracks();
+    return (
+        current.length === tracks.length &&
+        current.every((track, index) => track === tracks[index])
+    );
+  };
+
+  // Reuse the preview streams while their tracks stay the same, so a <video>
+  // using them as srcObject is not reloaded on every render.
+  if (mediaStream.current) {
+    const videoTracks = mediaStream.current.getVideoTracks();
+    const audioTracks = mediaStream.current.getAudioTracks();
+    if (
+        !previewStreams.current ||
+        !sameTracks(previewStreams.current.video, videoTracks) ||
+        !sameTracks(previewStreams.current.audio, audioTracks)
+    ) {
+      previewStreams.current = {
+        video: new MediaStream(videoTracks),
+        audio: new MediaStream(audioTracks),
+      };
+    }
+  }
+
   return {
     error: RecorderErrors[error],
     muteAudio: () => muteAudio(true),
@@ -336,11 +365,11 @@ export function useReactMediaRecorder({
     mediaBlobUrl,
     status,
     isAudioMuted,
-    previewStream: mediaStream.current
-        ? new MediaStream(mediaStream.current.getVideoTracks())
+    previewStream: mediaStream.current && previewStreams.current
+        ? previewStreams.current.video
         : null,
-    previewAudioStream: mediaStream.current
-        ? new MediaStream(mediaStream.current.getAudioTracks())
+    previewAudioStream: mediaStream.current && previewStreams.current
+        ? previewStreams.current.audio
         : null,
     clearBlobUrl: () => {
       if (mediaBlobUrl) {
