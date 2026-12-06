@@ -105,6 +105,7 @@ export function useReactMediaRecorder({
   const mediaStream = useRef<MediaStream | null>(null);
   const [status, setStatus] = useState<StatusMessages>("idle");
   const [isAudioMuted, setIsAudioMuted] = useState<boolean>(false);
+  const isAudioMutedRef = useRef<boolean>(false);
   const [mediaBlobUrl, setMediaBlobUrl] = useState<string | undefined>(
       undefined
   );
@@ -252,6 +253,12 @@ export function useReactMediaRecorder({
       if (!mediaStream.current.active) {
         return;
       }
+      // Keep a mute requested before this stream was acquired
+      if (isAudioMutedRef.current) {
+        mediaStream.current
+            .getAudioTracks()
+            .forEach((audioTrack) => (audioTrack.enabled = false));
+      }
       mediaRecorder.current = new ExtendableMediaRecorder(
           mediaStream.current,
           mediaRecorderOptions || undefined
@@ -291,6 +298,7 @@ export function useReactMediaRecorder({
 
   const muteAudio = (mute: boolean) => {
     setIsAudioMuted(mute);
+    isAudioMutedRef.current = mute;
     if (mediaStream.current) {
       mediaStream.current
           .getAudioTracks()
