@@ -239,6 +239,8 @@ A boolean prop that tells whether the audio is muted or not.
 
 If you want to create a live-preview of the video to the user, you can use this _stream_ and attach it to a `<video />` element. Please note that this is a **muted stream**. This is by design to get rid of internal microphone feedbacks on machines like laptop.
 
+The stream is `null` until the browser has given access to the camera. That happens when `startRecording` is called, or on mount if you set [`askPermissionOnMount`](#askpermissiononmount). To show the preview before the user starts recording, set `askPermissionOnMount`.
+
 For example:
 
 ```tsx
@@ -259,6 +261,7 @@ const VideoPreview = ({ stream }: { stream: MediaStream | null }) => {
 const App = () => (
   <ReactMediaRecorder
     video
+    askPermissionOnMount
     render={({ previewStream }) => {
       return <VideoPreview stream={previewStream} />;
     }}
