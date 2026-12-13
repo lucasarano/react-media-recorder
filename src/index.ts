@@ -110,6 +110,7 @@ export function useReactMediaRecorder({
   );
   const [error, setError] = useState<keyof typeof RecorderErrors>("NONE");
   const [init, setInit] = useState(false);
+  const pendingStream = useRef<Promise<void> | null>(null);
 
   useEffect(() => {
     // avoid re-registering the encoder
@@ -129,7 +130,7 @@ export function useReactMediaRecorder({
     setInit(true);
   }, []);
 
-  const getMediaStream = useCallback(async () => {
+  const acquireMediaStream = useCallback(async () => {
     setStatus("acquiring_media");
     const requiredMedia: MediaStreamConstraints = {
       audio: typeof audio === "boolean" ? !!audio : audio,
@@ -170,6 +171,16 @@ export function useReactMediaRecorder({
       setStatus("idle");
     }
   }, [audio, video, screen]);
+
+  // Share one in-flight request, so a second call can't replace (and leak) the first stream
+  const getMediaStream = useCallback(() => {
+    if (!pendingStream.current) {
+      pendingStream.current = acquireMediaStream().then(() => {
+        pendingStream.current = null;
+      });
+    }
+    return pendingStream.current;
+  }, [acquireMediaStream]);
 
   useEffect(() => {
     if (!window.MediaRecorder) {
@@ -217,13 +228,6 @@ export function useReactMediaRecorder({
     if (!mediaStream.current && askPermissionOnMount) {
       getMediaStream();
     }
-
-    return () => {
-      if (mediaStream.current) {
-        const tracks = mediaStream.current.getTracks();
-        tracks.forEach((track) => track.clone().stop());
-      }
-    };
   }, [
     audio,
     screen,
@@ -232,6 +236,15 @@ export function useReactMediaRecorder({
     mediaRecorderOptions,
     askPermissionOnMount,
   ]);
+
+  // Release the camera/microphone when the component unmounts
+  useEffect(() => {
+    return () => {
+      if (mediaStream.current) {
+        mediaStream.current.getTracks().forEach((track) => track.stop());
+      }
+    };
+  }, []);
 
   // Media Recorder Handlers
 
